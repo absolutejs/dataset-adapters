@@ -61,6 +61,17 @@ const normalizeCompany = (value: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+const tokensOf = (value: string) => value.split(" ").filter(Boolean);
+
+// A whole-TOKEN prefix match. Char-level prefix was the bug: "apify".startsWith(
+// "api") matched "Apify" to "APi Group Corp" (which normalizes to "api"). Tokens
+// fix it — "apify" ≠ "api" — while still letting "Coinbase" match "Coinbase
+// Global" (["coinbase"] is a token-prefix of ["coinbase","global"]).
+const isTokenPrefix = (short: string[], long: string[]) =>
+  short.length > 0 &&
+  short.length <= long.length &&
+  short.every((token, index) => token === long[index]);
+
 const tagValue = (xml: string, tag: string) => {
   const match = xml.match(new RegExp(`<${tag}>([^<]*)</${tag}>`, "i"));
 
@@ -131,13 +142,16 @@ export const secEdgarSource = (options: SecEdgarOptions = {}): DatasetSource => 
     if (!target) return null;
     const rows = await loadTickers();
     if (!rows) return null;
+    const targetTokens = tokensOf(target);
     let partial: TickerRow | null = null;
     for (const row of rows) {
       const normTitle = normalizeCompany(row.title);
       if (normTitle === target) return row;
+      if (partial) continue;
+      const titleTokens = tokensOf(normTitle);
       if (
-        !partial &&
-        (normTitle.startsWith(target) || target.startsWith(normTitle))
+        isTokenPrefix(targetTokens, titleTokens) ||
+        isTokenPrefix(titleTokens, targetTokens)
       ) {
         partial = row;
       }
