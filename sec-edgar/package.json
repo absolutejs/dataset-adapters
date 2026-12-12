@@ -37,9 +37,10 @@
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts --outdir dist --target=bun --external @absolutejs/discover && tsc --emitDeclarationOnly --project tsconfig.json",
     "release": "bun run build && bun publish",
+    "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "type": "module",
   "types": "./dist/index.d.ts",
-  "version": "0.0.1"
+  "version": "0.0.3"
 }
