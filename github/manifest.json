@@ -1,0 +1,49 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/dataset-github",
+    "category": "data",
+    "tagline": "Find a company’s GitHub organization and public member profiles",
+    "description": "GitHub DatasetSource adapter for @absolutejs/discover — resolve a company's GitHub org and surface its public members (founders/leads, occasionally a public email) for tech-company contact discovery.",
+    "docsUrl": "https://github.com/absolutejs/dataset-adapters/tree/main/github"
+  },
+  "discovery": {
+    "intents": [
+      "find a company’s GitHub organization and public member profiles"
+    ],
+    "keywords": ["data", "dataset", "github"]
+  },
+  "integration": {
+    "mode": "adapter"
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/discover",
+        "range": ">=0.0.6"
+      }
+    ]
+  },
+  "implements": [
+    {
+      "title": "Find a company’s GitHub organization and public member profiles",
+      "contract": "discover/dataset-source",
+      "factory": "githubSource",
+      "from": "@absolutejs/dataset-github",
+      "wiring": {
+        "code": "githubSource()",
+        "imports": [
+          {
+            "from": "@absolutejs/dataset-github",
+            "names": ["githubSource"]
+          }
+        ]
+      }
+    }
+  ]
+}

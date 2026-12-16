@@ -1,0 +1,47 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/dataset-gleif",
+    "category": "data",
+    "tagline": "Look up companies by legal entity identifier",
+    "description": "GLEIF (Global LEI) DatasetSource adapter for @absolutejs/discover — resolve a company to its official legal entity (LEI, jurisdiction, country) from open CC0 registry data.",
+    "docsUrl": "https://github.com/absolutejs/dataset-adapters/tree/main/gleif"
+  },
+  "discovery": {
+    "intents": ["look up companies by legal entity identifier"],
+    "keywords": ["data", "dataset", "gleif"]
+  },
+  "integration": {
+    "mode": "adapter"
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/discover",
+        "range": ">=0.0.3"
+      }
+    ]
+  },
+  "implements": [
+    {
+      "title": "Look up companies by legal entity identifier",
+      "contract": "discover/dataset-source",
+      "factory": "gleifSource",
+      "from": "@absolutejs/dataset-gleif",
+      "wiring": {
+        "code": "gleifSource()",
+        "imports": [
+          {
+            "from": "@absolutejs/dataset-gleif",
+            "names": ["gleifSource"]
+          }
+        ]
+      }
+    }
+  ]
+}

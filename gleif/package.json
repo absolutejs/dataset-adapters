@@ -10,7 +10,10 @@
     "dist",
     "README.md",
     "LICENSE",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "manifest.json",
+    "manifest.mjs",
+    "manifest.d.mts"
   ],
   "keywords": [
     "absolutejs",
@@ -44,5 +47,21 @@
   },
   "type": "module",
   "types": "./dist/index.d.ts",
-  "version": "0.0.3"
+  "version": "0.0.4",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": "./*",
+    "./manifest": {
+      "types": "./manifest.d.mts",
+      "import": "./manifest.mjs",
+      "default": "./manifest.mjs"
+    },
+    "./manifest.json": "./manifest.json"
+  },
+  "absolutejs": {
+    "manifestContract": 2
+  }
 }

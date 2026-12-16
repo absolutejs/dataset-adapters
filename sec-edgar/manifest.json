@@ -1,0 +1,47 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/dataset-sec-edgar",
+    "category": "data",
+    "tagline": "Find SEC filings and company insiders",
+    "description": "SEC EDGAR DatasetSource adapter for @absolutejs/discover — resolve a US public company (CIK) and its insiders (officers/directors via Form 3/4/5) from public-domain U.S. government filings.",
+    "docsUrl": "https://github.com/absolutejs/dataset-adapters/tree/main/sec-edgar"
+  },
+  "discovery": {
+    "intents": ["find SEC filings and company insiders"],
+    "keywords": ["data", "dataset", "sec", "edgar"]
+  },
+  "integration": {
+    "mode": "adapter"
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "@absolutejs/discover",
+        "range": ">=0.0.3"
+      }
+    ]
+  },
+  "implements": [
+    {
+      "title": "Find SEC filings and company insiders",
+      "contract": "discover/dataset-source",
+      "factory": "secEdgarSource",
+      "from": "@absolutejs/dataset-sec-edgar",
+      "wiring": {
+        "code": "secEdgarSource()",
+        "imports": [
+          {
+            "from": "@absolutejs/dataset-sec-edgar",
+            "names": ["secEdgarSource"]
+          }
+        ]
+      }
+    }
+  ]
+}

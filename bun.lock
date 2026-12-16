@@ -7,7 +7,7 @@
     },
     "github": {
       "name": "@absolutejs/dataset-github",
-      "version": "0.0.2",
+      "version": "0.0.3",
       "devDependencies": {
         "@absolutejs/discover": "^0.0.6",
         "@types/bun": "latest",
@@ -19,7 +19,7 @@
     },
     "gleif": {
       "name": "@absolutejs/dataset-gleif",
-      "version": "0.0.2",
+      "version": "0.0.4",
       "devDependencies": {
         "@absolutejs/discover": "^0.0.3",
         "@types/bun": "latest",
@@ -31,7 +31,7 @@
     },
     "sec-edgar": {
       "name": "@absolutejs/dataset-sec-edgar",
-      "version": "0.0.1",
+      "version": "0.0.4",
       "devDependencies": {
         "@absolutejs/discover": "^0.0.3",
         "@types/bun": "latest",
