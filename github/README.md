@@ -35,3 +35,14 @@ lets the caller skip email-pattern-guessing for that person).
 
 Apache-2.0. Pure importer of public GitHub data — see `THIRD_PARTY_NOTICES.md`.
 Callers are responsible for using any personal data (incl. emails) lawfully.
+
+## Health
+
+Since 0.0.4, a failure is no longer an empty answer. `findCompany` and
+`findPeople` return `null` or `[]` only when GitHub says there's nothing there
+(404 or 422). Anything else throws a `DatasetSourceError` with a `reason`
+(`credentials`, `rate_limited`, `refused`, `down`, `timeout`, `unreachable` or
+`invalid_response`) and the HTTP `status`, but never a URL, query or response
+body. `@absolutejs/discover` reports such a source as "Dataset github
+unavailable" and marks the result partial or unavailable, instead of treating
+an outage as "no one found".

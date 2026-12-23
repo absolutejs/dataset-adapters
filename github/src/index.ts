@@ -3,6 +3,87 @@ import type { DatasetSource, NormalizedPerson } from "@absolutejs/discover";
 const API = "https://api.github.com";
 const DEFAULT_UA = "AbsoluteJS-dataset-github";
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+export type DatasetSourceFailure =
+  | "credentials"
+  | "rate_limited"
+  | "refused"
+  | "down"
+  | "timeout"
+  | "unreachable"
+  | "invalid_response";
+
+/** The source failing, as opposed to finding nothing. `@absolutejs/discover`
+ *  reports it ("Dataset github unavailable") instead of an empty answer. The
+ *  message names the reason and status, never a URL, query or response body. */
+export class DatasetSourceError extends Error {
+  readonly source = "github";
+  constructor(
+    readonly reason: DatasetSourceFailure,
+    message: string,
+    readonly status?: number,
+    options?: ErrorOptions,
+  ) {
+    super(`GitHub ${message}`, options);
+    this.name = "DatasetSourceError";
+  }
+}
+
+/* One request: the response, null when the answer is "there's nothing here"
+ * (404, 422), or a DatasetSourceError for anything else. */
+const request = async (
+  doFetch: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<Response | null> => {
+  let response: Response;
+  try {
+    response = await doFetch(url, init);
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new DatasetSourceError(
+      timedOut ? "timeout" : "unreachable",
+      timedOut ? "didn't answer in time" : "can't be reached",
+      undefined,
+      { cause: error },
+    );
+  }
+  if (response.ok) return response;
+  void response.body?.cancel().catch(() => {});
+  if (response.status === 404 || response.status === 422) return null;
+  if (response.status === 401)
+    throw new DatasetSourceError("credentials", "refused the token (401)", 401);
+  if (
+    response.status === 429 ||
+    (response.status === 403 &&
+      response.headers.get("x-ratelimit-remaining") === "0")
+  )
+    throw new DatasetSourceError(
+      "rate_limited",
+      `is rate limiting (${response.status})`,
+      response.status,
+    );
+  throw new DatasetSourceError(
+    response.status >= 500 ? "down" : "refused",
+    `answered HTTP ${response.status}`,
+    response.status,
+  );
+};
+
+const readJson = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new DatasetSourceError(
+      "invalid_response",
+      "answered something that isn't JSON",
+      response.status,
+      { cause: error },
+    );
+  }
+};
 const DEFAULT_MAX_MEMBERS = 15;
 const LEADER_CONFIDENCE = 65; // current leader at this company
 const OPERATOR_CONFIDENCE = 50; // proven operator (past founder/exec), now an IC
@@ -78,17 +159,14 @@ export const githubSource = (options: GithubOptions = {}): DatasetSource => {
     ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
   };
 
+  // null only when GitHub says there's nothing there; a failure throws.
   const getJson = async (path: string): Promise<unknown> => {
-    try {
-      const response = await doFetch(`${API}${path}`, {
-        headers,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+    const response = await request(doFetch, `${API}${path}`, {
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
+    return response ? readJson(response) : null;
   };
 
   const fetchOrg = async (login: string) => {

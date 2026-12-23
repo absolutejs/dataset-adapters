@@ -12,5 +12,8 @@
     "github",
     "gleif",
     "sec-edgar"
-  ]
+  ],
+  "scripts": {
+    "test": "bun test test"
+  }
 }

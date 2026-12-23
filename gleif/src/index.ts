@@ -2,6 +2,77 @@ import type { DatasetSource, NormalizedCompany } from "@absolutejs/discover";
 
 const GLEIF_API = "https://api.gleif.org/api/v1";
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+export type DatasetSourceFailure =
+  | "credentials"
+  | "rate_limited"
+  | "refused"
+  | "down"
+  | "timeout"
+  | "unreachable"
+  | "invalid_response";
+
+/** The source failing, as opposed to finding nothing. `@absolutejs/discover`
+ *  reports it ("Dataset gleif unavailable") instead of an empty answer. The
+ *  message names the reason and status, never a URL, query or response body. */
+export class DatasetSourceError extends Error {
+  readonly source = "gleif";
+  constructor(
+    readonly reason: DatasetSourceFailure,
+    message: string,
+    readonly status?: number,
+    options?: ErrorOptions,
+  ) {
+    super(`GLEIF ${message}`, options);
+    this.name = "DatasetSourceError";
+  }
+}
+
+/* One request: the response, null when the answer is "there's nothing here"
+ * (404, 422), or a DatasetSourceError for anything else. */
+const request = async (
+  doFetch: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<Response | null> => {
+  let response: Response;
+  try {
+    response = await doFetch(url, init);
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new DatasetSourceError(
+      timedOut ? "timeout" : "unreachable",
+      timedOut ? "didn't answer in time" : "can't be reached",
+      undefined,
+      { cause: error },
+    );
+  }
+  if (response.ok) return response;
+  void response.body?.cancel().catch(() => {});
+  if (response.status === 404 || response.status === 422) return null;
+  if (response.status === 429)
+    throw new DatasetSourceError("rate_limited", "is rate limiting (429)", 429);
+  throw new DatasetSourceError(
+    response.status >= 500 ? "down" : "refused",
+    `answered HTTP ${response.status}`,
+    response.status,
+  );
+};
+
+const readJson = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new DatasetSourceError(
+      "invalid_response",
+      "answered something that isn't JSON",
+      response.status,
+      { cause: error },
+    );
+  }
+};
 const DEFAULT_PAGE_SIZE = 10;
 
 // Shared name normalizer — used both to BUILD the snapshot's lookup key and to
@@ -119,17 +190,17 @@ export const gleifSource = (options: GleifOptions = {}): DatasetSource => {
     params.set("filter[fulltext]", query);
     params.set("page[size]", String(DEFAULT_PAGE_SIZE));
 
-    let body: GleifResponse;
-    try {
-      const response = await doFetch(`${GLEIF_API}/lei-records?${params}`, {
+    // null only when GLEIF says there's nothing there; a failure throws.
+    const response = await request(
+      doFetch,
+      `${GLEIF_API}/lei-records?${params}`,
+      {
         headers: { Accept: "application/vnd.api+json" },
         signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!response.ok) return null;
-      body = await response.json();
-    } catch {
-      return null;
-    }
+      },
+    );
+    if (!response) return null;
+    const body = (await readJson(response)) as GleifResponse;
 
     const records = body.data ?? [];
     const eligible = activeOnly
