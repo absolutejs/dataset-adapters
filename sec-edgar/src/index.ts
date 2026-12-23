@@ -5,6 +5,83 @@ const SUBMISSIONS_BASE = "https://data.sec.gov/submissions";
 const ARCHIVES_BASE = "https://www.sec.gov/Archives/edgar/data";
 const DEFAULT_UA = "AbsoluteJS dataset-sec-edgar (https://absolutejs.com)";
 const DEFAULT_TIMEOUT_MS = 12_000;
+
+export type DatasetSourceFailure =
+  | "credentials"
+  | "rate_limited"
+  | "refused"
+  | "down"
+  | "timeout"
+  | "unreachable"
+  | "invalid_response";
+
+/** The source failing, as opposed to finding nothing. `@absolutejs/discover`
+ *  reports it ("Dataset sec-edgar unavailable") instead of an empty answer. The
+ *  message names the reason and status, never a URL, query or response body. */
+export class DatasetSourceError extends Error {
+  readonly source = "sec-edgar";
+  constructor(
+    readonly reason: DatasetSourceFailure,
+    message: string,
+    readonly status?: number,
+    options?: ErrorOptions,
+  ) {
+    super(`SEC EDGAR ${message}`, options);
+    this.name = "DatasetSourceError";
+  }
+}
+
+/* One request: the response, null when the answer is "there's nothing here"
+ * (404, 422), or a DatasetSourceError for anything else. */
+const request = async (
+  doFetch: typeof fetch,
+  url: string,
+  init: RequestInit,
+): Promise<Response | null> => {
+  let response: Response;
+  try {
+    response = await doFetch(url, init);
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new DatasetSourceError(
+      timedOut ? "timeout" : "unreachable",
+      timedOut ? "didn't answer in time" : "can't be reached",
+      undefined,
+      { cause: error },
+    );
+  }
+  if (response.ok) return response;
+  void response.body?.cancel().catch(() => {});
+  if (response.status === 404 || response.status === 422) return null;
+  if (response.status === 429)
+    throw new DatasetSourceError("rate_limited", "is rate limiting (429)", 429);
+  if (response.status === 403)
+    throw new DatasetSourceError(
+      "refused",
+      "refused the request (403): SEC requires a userAgent with contact details and at most 10 requests a second",
+      403,
+    );
+  throw new DatasetSourceError(
+    response.status >= 500 ? "down" : "refused",
+    `answered HTTP ${response.status}`,
+    response.status,
+  );
+};
+
+const readJson = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new DatasetSourceError(
+      "invalid_response",
+      "answered something that isn't JSON",
+      response.status,
+      { cause: error },
+    );
+  }
+};
 const DEFAULT_MAX_FILINGS = 8;
 const INSIDER_CONFIDENCE = 70;
 const CIK_PAD = 10;
@@ -96,29 +173,31 @@ export const secEdgarSource = (options: SecEdgarOptions = {}): DatasetSource => 
 
   let tickersCache: TickerRow[] | null = null;
 
+  // null only when SEC says there's nothing there; a failure throws.
   const getJson = async (url: string): Promise<unknown> => {
-    try {
-      const response = await doFetch(url, {
-        headers: { Accept: "application/json", "User-Agent": userAgent },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+    const response = await request(doFetch, url, {
+      headers: { Accept: "application/json", "User-Agent": userAgent },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
+    return response ? readJson(response) : null;
   };
 
   const getText = async (url: string) => {
+    const response = await request(doFetch, url, {
+      headers: { "User-Agent": userAgent },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response) return null;
     try {
-      const response = await doFetch(url, {
-        headers: { "User-Agent": userAgent },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-
-      return response.ok ? await response.text() : null;
-    } catch {
-      return null;
+      return await response.text();
+    } catch (error) {
+      throw new DatasetSourceError(
+        "unreachable",
+        "stopped answering mid-response",
+        response.status,
+        { cause: error },
+      );
     }
   };
 

@@ -41,3 +41,14 @@ descriptive User-Agent and asks for <10 req/s). The adapter reads only a small,
 bounded number of filings per lookup and caches the ticker index in memory.
 
 Apache-2.0. Pure importer of public-domain data — see `THIRD_PARTY_NOTICES.md`.
+
+## Health
+
+Since 0.0.5, a failure is no longer an empty answer. `findCompany` and
+`findPeople` return `null` or `[]` only when SEC EDGAR says there's nothing there
+(404 or 422). Anything else throws a `DatasetSourceError` with a `reason`
+(`credentials`, `rate_limited`, `refused`, `down`, `timeout`, `unreachable` or
+`invalid_response`) and the HTTP `status`, but never a URL, query or response
+body. `@absolutejs/discover` reports such a source as "Dataset sec-edgar
+unavailable" and marks the result partial or unavailable, instead of treating
+an outage as "no one found".

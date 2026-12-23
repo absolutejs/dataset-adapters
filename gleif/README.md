@@ -55,3 +55,14 @@ For high-volume or offline use, build a local SQLite index from GLEIF's full
 
 Apache-2.0. Pure importer of public CC0 data — the self-collected, self-healing
 dataset is deliberately not part of any adapter.
+
+## Health
+
+Since 0.0.5, a failure is no longer an empty answer. `findCompany` and
+`findPeople` return `null` or `[]` only when GLEIF says there's nothing there
+(404 or 422). Anything else throws a `DatasetSourceError` with a `reason`
+(`credentials`, `rate_limited`, `refused`, `down`, `timeout`, `unreachable` or
+`invalid_response`) and the HTTP `status`, but never a URL, query or response
+body. `@absolutejs/discover` reports such a source as "Dataset gleif
+unavailable" and marks the result partial or unavailable, instead of treating
+an outage as "no one found".
