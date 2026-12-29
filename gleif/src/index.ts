@@ -173,6 +173,9 @@ export const gleifSource = (options: GleifOptions = {}): DatasetSource => {
         const lookup = await getSnapshotLookup(options.snapshotPath);
         const row = lookup(normalizeCompanyName(query));
         if (row) {
+          // ACTIVE rows sort first. An ineligible hit is a known local
+          // result, not a miss that should send the name over the network.
+          if (activeOnly && row.status !== "ACTIVE") return null;
           return {
             country: row.country ?? undefined,
             name: row.name,
@@ -207,13 +210,13 @@ export const gleifSource = (options: GleifOptions = {}): DatasetSource => {
       ? records.filter((record) => record.attributes?.entity?.status === "ACTIVE")
       : records;
     // Prefer an exact (case-insensitive) legal-name match, else the best
-    // eligible record, else the first raw result.
+    // eligible record. Never fall back to a filtered-out entity.
     const target = query.toLowerCase();
     const exact = eligible.find(
       (record) =>
         record.attributes?.entity?.legalName?.name?.toLowerCase() === target,
     );
-    const pick = exact ?? eligible[0] ?? records[0];
+    const pick = exact ?? eligible[0];
 
     return pick ? toCompany(pick) : null;
   };
