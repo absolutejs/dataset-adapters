@@ -13,7 +13,8 @@
     "THIRD_PARTY_NOTICES.md",
     "manifest.json",
     "manifest.mjs",
-    "manifest.d.mts"
+    "manifest.d.mts",
+    "diagnostics.mjs"
   ],
   "keywords": [
     "absolutejs",
@@ -47,7 +48,7 @@
   },
   "type": "module",
   "types": "./dist/index.d.ts",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -59,9 +60,12 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
