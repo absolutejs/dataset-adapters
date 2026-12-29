@@ -108,10 +108,10 @@ const asString = (value: unknown) =>
 const asNumber = (value: unknown) =>
   typeof value === "number" ? value : undefined;
 
-const asStringArray = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
+// EDGAR supplies parallel arrays. Keep holes at their original index so a
+// missing field cannot move a later document to a different accession.
+const filingColumn = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : [];
 
 const titleCase = (value: string) =>
   value.toLowerCase().replace(/\b[a-z]/g, (char) => char.toUpperCase());
@@ -281,6 +281,7 @@ export const secEdgarSource = (options: SecEdgarOptions = {}): DatasetSource => 
   };
 
   const findPeople: NonNullable<DatasetSource["findPeople"]> = async (query) => {
+    if (query.limit !== undefined && query.limit <= 0) return [];
     const row = await resolveCompany(query.company);
     if (!row) return [];
     const cikPadded = String(row.cik).padStart(CIK_PAD, "0");
@@ -288,16 +289,16 @@ export const secEdgarSource = (options: SecEdgarOptions = {}): DatasetSource => 
     const filings = isRecord(submissions) ? submissions["filings"] : null;
     const recent = isRecord(filings) ? filings["recent"] : null;
     if (!isRecord(recent)) return [];
-    const forms = asStringArray(recent["form"]);
-    const accessions = asStringArray(recent["accessionNumber"]);
-    const docs = asStringArray(recent["primaryDocument"]);
+    const forms = filingColumn(recent["form"]);
+    const accessions = filingColumn(recent["accessionNumber"]);
+    const docs = filingColumn(recent["primaryDocument"]);
 
     const targets: { accession: string; doc: string }[] = [];
     for (let index = 0; index < forms.length; index += 1) {
       if (targets.length >= maxFilings) break;
-      const accession = accessions[index];
-      const doc = docs[index];
-      if (OWNERSHIP_FORMS.has(forms[index] ?? "") && accession && doc) {
+      const accession = asString(accessions[index]);
+      const doc = asString(docs[index]);
+      if (OWNERSHIP_FORMS.has(asString(forms[index]) ?? "") && accession && doc) {
         targets.push({ accession, doc });
       }
     }
@@ -318,7 +319,7 @@ export const secEdgarSource = (options: SecEdgarOptions = {}): DatasetSource => 
       return true;
     });
 
-    return query.limit ? deduped.slice(0, query.limit) : deduped;
+    return deduped.slice(0, query.limit);
   };
 
   return { findCompany, findPeople, name: "sec-edgar" };
