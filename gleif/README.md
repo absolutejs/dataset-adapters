@@ -28,7 +28,10 @@ in the GLEIF graph — plus the registered country.
 inherently ambiguous — a fulltext `"Stripe"` can surface an unrelated `"Stripe
 B.V."`. Treat a hit as *"a legal entity by this name"*, not a certainty. It also
 has no industry, headcount, or contacts — pair it with `@absolutejs/discover`
-(people) and `@absolutejs/enrich` (emails). Defaults to ACTIVE entities only.
+(people) and `@absolutejs/enrich` (emails). Defaults to ACTIVE entities only. Starting with 0.0.7 this also applies when
+every live result is inactive or a snapshot has only an inactive or unknown
+status. An ineligible snapshot hit returns null locally. Pass `activeOnly: false`
+to include inactive entities.
 
 ## Offline snapshot — no rate limits, no network
 
@@ -58,9 +61,8 @@ dataset is deliberately not part of any adapter.
 
 ## Health
 
-Since 0.0.5, a failure is no longer an empty answer. `findCompany` and
-`findPeople` return `null` or `[]` only when GLEIF says there's nothing there
-(404 or 422). Anything else throws a `DatasetSourceError` with a `reason`
+The lookup returns `null` when no eligible company matches or when the live
+API answers 404 or 422. Other request failures throw a `DatasetSourceError` with a `reason`
 (`credentials`, `rate_limited`, `refused`, `down`, `timeout`, `unreachable` or
 `invalid_response`) and the HTTP `status`, but never a URL, query or response
 body. `@absolutejs/discover` reports such a source as "Dataset gleif
